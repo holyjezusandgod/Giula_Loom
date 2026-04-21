@@ -1,0 +1,16 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  name: "create_models",
+  hasOutput: true,
+  tags: ["graphrag_setup"],
+  description: "Create Vertex AI remote models for embedding and generation"
+}
+
+CREATE OR REPLACE MODEL `bigtribebuilders.loom_graphrag.embedding_model`
+REMOTE WITH CONNECTION `projects/bigtribebuilders/locations/europe-west1/connections/vertex_ai_conn`
+OPTIONS (endpoint = 'text-embedding-004');
+
+CREATE OR REPLACE MODEL `bigtribebuilders.loom_graphrag.gemini_flash`
+REMOTE WITH CONNECTION `projects/bigtribebuilders/locations/europe-west1/connections/vertex_ai_conn`
+OPTIONS (endpoint = 'gemini-2.5-flash');

@@ -1,0 +1,103 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_extract"],
+  description: "Run Gemini 2.5 Flash entity + relationship extraction via AI.GENERATE_TEXT in 1,000-chunk batches. Re-run until no pending rows remain."
+}
+
+-- Re-run this operation repeatedly until:
+--   SELECT COUNT(*) FROM `bigtribebuilders.loom_graphrag.chunks` WHERE status = 'pending'
+-- returns 0. Each run processes up to 1,000 chunks.
+
+INSERT INTO `bigtribebuilders.loom_graphrag.extractions`
+SELECT
+  c.chunk_id,
+  c.video_id,
+  c.position,
+  t.result AS raw_json,
+  CASE
+    WHEN t.result IS NOT NULL THEN 'done'
+    ELSE 'failed'
+  END AS status
+FROM
+  AI.GENERATE_TEXT(
+    MODEL `bigtribebuilders.loom_graphrag.gemini_flash`,
+    (
+      SELECT
+        chunk_id,
+        video_id,
+        position,
+        CONCAT(
+          'You are a knowledge extractor for a community-building book called\n',
+          '"Big Tribe Builders" (15 chapters).\n\n',
+          'CHAPTER LIST (use for chapter_tags):\n',
+          '01 Personal Manifesto — host readiness, founder mindset, slow community\n',
+          '02 The Gift — member transformation, empathy mapping, value proposition\n',
+          '03 Activity Rituals — action-driven experience, rituals, engagement loops\n',
+          '04 Architecture & Design — community structure, UX, branding, rooms\n',
+          '05 Belonging — onboarding, welcome sequence, psychological safety\n',
+          '06 The Story — content strategy, micro-learning, seasonal anchors\n',
+          '07 Relating — superfans, 1000 true fans, member-to-member relationships\n',
+          '08 Culture — host as culture carrier, guidelines, holding space\n',
+          '09 Legacy & Value — living archive, content permanence, long-term value\n',
+          '10 The Cycle — baby/middle/large stages, Dunbar''s number, scaling\n',
+          '11 Operations — workflows, automation, AI tools, batch creation\n',
+          '12 Money — pricing, freemium, subscription, monetisation mistakes\n',
+          '13 Tools — tech stack, Canva, Circle, Kajabi, Mighty Networks\n',
+          '14 The Playground — email list, social media, Go High Level, funnels\n',
+          '15 The Visionary Host — growth, marketing, hiring, scaling revenue\n\n',
+          'ENTITY TYPES — extract ONLY these six:\n',
+          '- CONCEPT: abstract ideas (belonging, habituation, slow community, legacy)\n',
+          '- STRATEGY: actionable host approaches (welcome sequence, empathy mapping, one superfan a day, seasonal anchor, batch creation)\n',
+          '- MISTAKE: named host errors (inventory trap, three-tier launch mistake, launching without audience, growing too fast, automating human moments)\n',
+          '- TOOL: specific software when usage is discussed (Circle, Canva, Zapier, Go High Level, Kajabi, Mighty Networks, webhooks)\n',
+          '- STAGE: growth phases with member count context (baby 0-250, middle 250-1000, large 1000+)\n',
+          '- PRINCIPLE: quoted maxims and declared truths (you model the behaviour you want to see, community is a feeling, community building is slow)\n\n',
+          'Ignore: greetings, filler, off-topic personal chat, tool names mentioned in passing without discussion of how they are used.\n\n',
+          'RELATIONSHIP TYPES (between entity pairs only):\n',
+          '- ENABLES: X makes Y possible\n',
+          '- REQUIRES: X needs Y to function\n',
+          '- CONTRADICTS: X is opposed to Y\n',
+          '- LEADS_TO: X results in Y over time\n',
+          '- EXEMPLIFIES: X is a concrete instance of Y\n',
+          '- PRECEDES: X must happen before Y in practice\n',
+          '- SCALES_WITH: X changes as community size grows\n\n',
+          'OUTPUT FORMAT — valid JSON only, no preamble, no markdown fences:\n',
+          '{\n',
+          '  "entities": [\n',
+          '    {\n',
+          '      "name": "string",\n',
+          '      "type": "CONCEPT|STRATEGY|MISTAKE|TOOL|STAGE|PRINCIPLE",\n',
+          '      "description": "max 20 words",\n',
+          '      "chapter_tags": [1, 5, 7]\n',
+          '    }\n',
+          '  ],\n',
+          '  "relationships": [\n',
+          '    {\n',
+          '      "source": "entity name",\n',
+          '      "target": "entity name",\n',
+          '      "type": "ENABLES|REQUIRES|CONTRADICTS|LEADS_TO|EXEMPLIFIES|PRECEDES|SCALES_WITH",\n',
+          '      "evidence": "max 15 words from transcript"\n',
+          '    }\n',
+          '  ]\n',
+          '}\n\n',
+          'TRANSCRIPT EXCERPT:\n',
+          text
+        ) AS prompt
+      FROM `bigtribebuilders.loom_graphrag.chunks`
+      WHERE status = 'pending'
+      LIMIT 1000
+    ),
+    STRUCT(
+      800   AS max_output_tokens,
+      0.0   AS temperature,
+      0.95  AS top_p
+    )
+  ) AS t
+JOIN `bigtribebuilders.loom_graphrag.chunks` c USING (chunk_id);
+
+-- Mark chunks as done or failed
+UPDATE `bigtribebuilders.loom_graphrag.chunks` c
+SET status = e.status
+FROM `bigtribebuilders.loom_graphrag.extractions` e
+WHERE c.chunk_id = e.chunk_id;

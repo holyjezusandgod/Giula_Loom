@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigtribebuilders",
+  schema: "loom_graphrag",
+  name: "raw_transcripts",
+  description: "Raw Loom transcripts loaded via bq load from enriched_loom_data.jsonl"
+}

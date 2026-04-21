@@ -1,0 +1,61 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_parse"],
+  description: "Parse extractions → edges table. Also populates chunk_entities junction."
+}
+
+INSERT INTO `bigtribebuilders.loom_graphrag.edges`
+WITH raw AS (
+  SELECT
+    chunk_id,
+    JSON_QUERY_ARRAY(raw_json, '$.relationships') AS rels_arr
+  FROM `bigtribebuilders.loom_graphrag.extractions`
+  WHERE status = 'done'
+),
+unnested AS (
+  SELECT
+    chunk_id,
+    JSON_VALUE(rel, '$.source') AS source_name,
+    JSON_VALUE(rel, '$.target') AS target_name,
+    JSON_VALUE(rel, '$.type')   AS relationship_type,
+    JSON_VALUE(rel, '$.evidence') AS evidence
+  FROM raw, UNNEST(rels_arr) AS rel
+)
+SELECT
+  TO_HEX(MD5(CONCAT(
+    TO_HEX(MD5(LOWER(source_name))),
+    relationship_type,
+    TO_HEX(MD5(LOWER(target_name))),
+    chunk_id
+  )))                               AS edge_id,
+  TO_HEX(MD5(LOWER(source_name)))   AS source_id,
+  TO_HEX(MD5(LOWER(target_name)))   AS target_id,
+  relationship_type,
+  evidence,
+  chunk_id,
+  1.0                               AS weight
+FROM unnested
+WHERE source_name IS NOT NULL AND target_name IS NOT NULL;
+
+-- Populate chunk_entities junction (entity provenance for graph traversal)
+INSERT INTO `bigtribebuilders.loom_graphrag.chunk_entities`
+WITH raw AS (
+  SELECT
+    chunk_id,
+    JSON_QUERY_ARRAY(raw_json, '$.entities') AS entities_arr
+  FROM `bigtribebuilders.loom_graphrag.extractions`
+  WHERE status = 'done'
+),
+unnested AS (
+  SELECT
+    chunk_id,
+    TO_HEX(MD5(LOWER(JSON_VALUE(entity, '$.name')))) AS entity_id
+  FROM raw, UNNEST(entities_arr) AS entity
+  WHERE JSON_VALUE(entity, '$.name') IS NOT NULL
+)
+SELECT DISTINCT chunk_id, entity_id FROM unnested
+WHERE NOT EXISTS (
+  SELECT 1 FROM `bigtribebuilders.loom_graphrag.chunk_entities` ce
+  WHERE ce.chunk_id = unnested.chunk_id AND ce.entity_id = unnested.entity_id
+);

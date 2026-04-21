@@ -1,0 +1,26 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_setup"],
+  description: "Insert the 15 chapter topic seeds. Safe to re-run — skips existing chapters."
+}
+
+INSERT INTO `bigtribebuilders.loom_graphrag.chapter_topics` (chapter, title, topic_text)
+SELECT chapter, title, topic_text FROM UNNEST([
+  STRUCT(1  AS chapter, 'Personal Manifesto'   AS title, 'host motivation self-assessment community readiness founder mindset slow community why build' AS topic_text),
+  STRUCT(2,  'The Gift',             'member transformation value proposition serving audience empathy mapping before and after'),
+  STRUCT(3,  'Activity Rituals',     'rituals member activities experience design action-driven engagement loops weekly rhythm'),
+  STRUCT(4,  'Architecture & Design','community architecture platform structure UX design rooms branding visual identity'),
+  STRUCT(5,  'Belonging',            'belonging onboarding new member experience initiation guidelines shared values psychological safety'),
+  STRUCT(6,  'The Story',            'content strategy community story content calendar micro-learning challenges evergreen habituation'),
+  STRUCT(7,  'Relating',             'superfans loyalty 1000 true fans relationships member connections feeling heard community belonging'),
+  STRUCT(8,  'Culture',              'community culture guidelines psychological safety host behaviour modelling holding space atmosphere'),
+  STRUCT(9,  'Legacy & Value',       'legacy evergreen content knowledge archive community vs social media content permanence long-term value'),
+  STRUCT(10, 'The Cycle',            'community growth stages baby middle large scaling 150 1000 Dunbar number transitions lifecycle'),
+  STRUCT(11, 'Operations',           'community operations content scheduling automations AI tools webhooks workflows batch creation systems'),
+  STRUCT(12, 'Money',                'monetisation community pricing subscription model freemium paid community one-time payment revenue'),
+  STRUCT(13, 'Tools',                'community tools tech stack Canva AI tools video gear production platform Circle Kajabi'),
+  STRUCT(14, 'The Playground',       'audience building email list newsletter social media strategy lead generation funnel nurturing'),
+  STRUCT(15, 'The Visionary Host',   'member acquisition community marketing growth strategy high ticket hiring team scaling revenue')
+])
+WHERE chapter NOT IN (SELECT chapter FROM `bigtribebuilders.loom_graphrag.chapter_topics`);

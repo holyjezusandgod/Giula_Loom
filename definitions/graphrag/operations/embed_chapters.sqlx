@@ -1,0 +1,20 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_embed"],
+  description: "Generate embeddings for all 15 chapter topic seeds"
+}
+
+UPDATE `bigtribebuilders.loom_graphrag.chapter_topics` ct
+SET embedding = (
+  SELECT ml_generate_embedding_result
+  FROM AI.GENERATE_EMBEDDING(
+    MODEL `bigtribebuilders.loom_graphrag.embedding_model`,
+    (
+      SELECT topic_text
+      FROM `bigtribebuilders.loom_graphrag.chapter_topics`
+      WHERE chapter = ct.chapter
+    )
+  )
+)
+WHERE embedding IS NULL;

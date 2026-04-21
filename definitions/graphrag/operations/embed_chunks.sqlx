@@ -1,0 +1,16 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_embed"],
+  description: "Generate text-embedding-004 embeddings for all chunks without one"
+}
+
+UPDATE `bigtribebuilders.loom_graphrag.chunks` c
+SET embedding = (
+  SELECT ml_generate_embedding_result
+  FROM AI.GENERATE_EMBEDDING(
+    MODEL `bigtribebuilders.loom_graphrag.embedding_model`,
+    (SELECT text FROM `bigtribebuilders.loom_graphrag.chunks` WHERE chunk_id = c.chunk_id)
+  )
+)
+WHERE embedding IS NULL;

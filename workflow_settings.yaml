@@ -1,0 +1,4 @@
+defaultProject: "bigtribebuilders"
+defaultDataset: "loom_graphrag"
+defaultAssertionDataset: "loom_graphrag"
+defaultLocation: "europe-west1"

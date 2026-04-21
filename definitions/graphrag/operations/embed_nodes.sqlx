@@ -1,0 +1,20 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_embed"],
+  description: "Generate embeddings for all nodes (name + description) without one"
+}
+
+UPDATE `bigtribebuilders.loom_graphrag.nodes` n
+SET embedding = (
+  SELECT ml_generate_embedding_result
+  FROM AI.GENERATE_EMBEDDING(
+    MODEL `bigtribebuilders.loom_graphrag.embedding_model`,
+    (
+      SELECT CONCAT(name, ': ', description)
+      FROM `bigtribebuilders.loom_graphrag.nodes`
+      WHERE entity_id = n.entity_id
+    )
+  )
+)
+WHERE embedding IS NULL;

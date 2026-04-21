@@ -1,0 +1,58 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_setup"],
+  description: "Create all GraphRAG pipeline tables if they don't exist"
+}
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.chunks` (
+  chunk_id   STRING,
+  video_id   STRING,
+  text       STRING,
+  position   INT64,
+  char_start INT64,
+  char_end   INT64,
+  token_count INT64,
+  embedding  ARRAY<FLOAT64>,
+  status     STRING   -- 'pending' | 'extracted' | 'failed'
+);
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.extractions` (
+  chunk_id  STRING,
+  video_id  STRING,
+  position  INT64,
+  raw_json  STRING,
+  status    STRING   -- 'done' | 'failed'
+);
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.nodes` (
+  entity_id     STRING,
+  name          STRING,
+  type          STRING,   -- CONCEPT | STRATEGY | MISTAKE | TOOL | STAGE | PRINCIPLE
+  description   STRING,
+  chapter_tags  ARRAY<INT64>,
+  mention_count INT64,
+  embedding     ARRAY<FLOAT64>
+);
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.edges` (
+  edge_id           STRING,
+  source_id         STRING,
+  target_id         STRING,
+  relationship_type STRING,
+  evidence          STRING,
+  chunk_id          STRING,
+  weight            FLOAT64
+);
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.chunk_entities` (
+  chunk_id  STRING,
+  entity_id STRING
+);
+
+CREATE TABLE IF NOT EXISTS `bigtribebuilders.loom_graphrag.chapter_topics` (
+  chapter     INT64,
+  title       STRING,
+  topic_text  STRING,
+  embedding   ARRAY<FLOAT64>
+);

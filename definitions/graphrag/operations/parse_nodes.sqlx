@@ -1,0 +1,40 @@
+config {
+  type: "operations",
+  schema: "loom_graphrag",
+  tags: ["graphrag_parse"],
+  description: "Parse extractions → nodes table. Deduplicates entities by name (case-insensitive)."
+}
+
+INSERT INTO `bigtribebuilders.loom_graphrag.nodes`
+WITH raw AS (
+  SELECT
+    chunk_id,
+    JSON_QUERY_ARRAY(raw_json, '$.entities') AS entities_arr
+  FROM `bigtribebuilders.loom_graphrag.extractions`
+  WHERE status = 'done'
+),
+unnested AS (
+  SELECT
+    chunk_id,
+    JSON_VALUE(entity, '$.name')        AS name,
+    JSON_VALUE(entity, '$.type')        AS type,
+    JSON_VALUE(entity, '$.description') AS description,
+    (
+      SELECT ARRAY_AGG(CAST(JSON_VALUE(t, '$') AS INT64))
+      FROM UNNEST(JSON_QUERY_ARRAY(entity, '$.chapter_tags')) t
+    ) AS chapter_tags
+  FROM raw, UNNEST(entities_arr) AS entity
+),
+deduped AS (
+  SELECT
+    TO_HEX(MD5(LOWER(name)))                                   AS entity_id,
+    name,
+    type,
+    ARRAY_AGG(description ORDER BY description LIMIT 1)[OFFSET(0)] AS description,
+    ARRAY_AGG(DISTINCT ch IGNORE NULLS)                        AS chapter_tags,
+    COUNT(*)                                                   AS mention_count
+  FROM unnested, UNNEST(chapter_tags) AS ch
+  GROUP BY entity_id, name, type
+)
+SELECT * FROM deduped
+WHERE entity_id NOT IN (SELECT entity_id FROM `bigtribebuilders.loom_graphrag.nodes`);
