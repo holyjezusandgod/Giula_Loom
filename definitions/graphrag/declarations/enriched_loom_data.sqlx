@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "bigtribebuilders",
+  schema: "loom_graphrag",
+  name: "enriched_loom_data",
+  description: "Source enriched Loom video metadata loaded from enriched_loom_data.jsonl. Use this to join video metadata (name, owner, folder, created_at, etc.) onto chunks and extractions."
+}
